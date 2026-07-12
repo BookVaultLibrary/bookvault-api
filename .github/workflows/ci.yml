@@ -1,11 +1,13 @@
+env:
+  DATABASE_URL: '${{ vars.DATABASE_URL }}'
 name: CI
-
-on:
+'on':
   push:
-    branches: [main]
+    branches:
+      - main
   pull_request:
-    branches: [main]
-
+    branches:
+      - main
 jobs:
   build:
     runs-on: ubuntu-latest
