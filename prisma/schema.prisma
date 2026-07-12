@@ -1,18 +1,11 @@
-// ============================================================
-// BookVault — schema.prisma
-// ============================================================
-
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "sqlite"
+  url      = env("DATABASE_URL")
 }
-
-// ------------------------------------------------------------
-// Enums
-// ------------------------------------------------------------
 
 enum AccountType {
   USER
@@ -26,146 +19,99 @@ enum LoanStatus {
   CANCELLED
 }
 
-// ------------------------------------------------------------
-// User
-// ------------------------------------------------------------
- 
 model User {
   id           String      @id @default(uuid())
   name         String
-  email        String      @unique // rule: e-mails must be unique
+  email        String      @unique
   passwordHash String
   accountType  AccountType @default(USER)
   photoUrl     String?
-
-  loans        Loan[]
-
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
+  loans        Loan[]
 
   @@map("users")
 }
 
-// ------------------------------------------------------------
-// Author
-// ------------------------------------------------------------
-
 model Author {
-  id    String @id @default(uuid())
-  name  String
-  bio   String?
-
-  books Book[]
-
+  id        String   @id @default(uuid())
+  name      String
+  bio       String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  books     Book[]
 
   @@map("authors")
 }
 
-// ------------------------------------------------------------
-// Publisher
-// ------------------------------------------------------------
-
 model Publisher {
-  id    String @id @default(uuid())
-  name  String
-
-  books Book[]
-
+  id        String   @id @default(uuid())
+  name      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  books     Book[]
 
   @@map("publishers")
 }
 
-// ------------------------------------------------------------
-// Category
-// ------------------------------------------------------------
-
 model Category {
-  id    String @id @default(uuid())
-  name  String @unique
-
-  books BookCategory[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id        String         @id @default(uuid())
+  name      String         @unique
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  books     BookCategory[]
 
   @@map("categories")
 }
 
-// ------------------------------------------------------------
-// Book
-// ------------------------------------------------------------
-
 model Book {
-  id                 String   @id @default(uuid())
-  title              String
-  subtitle           String?
-  isbn               String   @unique // rule: ISBN must be unique
-  language            String
-  publicationYear    Int
-  pageCount          Int
-  synopsis           String?
-  coverUrl           String?
-
-  totalQuantity      Int      @default(1)
-  availableQuantity  Int      @default(1)
-
-  authorId           String
-  author             Author   @relation(fields: [authorId], references: [id])
-
-  publisherId        String
-  publisher          Publisher @relation(fields: [publisherId], references: [id])
-
-  categories         BookCategory[]
-  loans              Loan[]
-
-  createdAt          DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                String         @id @default(uuid())
+  title             String
+  subtitle          String?
+  isbn              String         @unique
+  language          String
+  publicationYear   Int
+  pageCount         Int
+  synopsis          String?
+  coverUrl          String?
+  totalQuantity     Int            @default(1)
+  availableQuantity Int            @default(1)
+  authorId          String
+  publisherId       String
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  categories        BookCategory[]
+  publisher         Publisher      @relation(fields: [publisherId], references: [id])
+  author            Author         @relation(fields: [authorId], references: [id])
+  loans             Loan[]
 
   @@map("books")
 }
 
 model BookCategory {
   bookId     String
-  book       Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
-
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  book       Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
 
   @@id([bookId, categoryId])
   @@map("book_categories")
 }
 
-// ------------------------------------------------------------
-// Loan
-// ------------------------------------------------------------
-
 model Loan {
-  id          String     @id @default(uuid())
+  id         String     @id @default(uuid())
+  bookId     String
+  userId     String
+  loanDate   DateTime   @default(now())
+  dueDate    DateTime
+  returnDate DateTime?
+  status     LoanStatus @default(ACTIVE)
+  notes      String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  user       User       @relation(fields: [userId], references: [id])
+  book       Book       @relation(fields: [bookId], references: [id])
 
-  bookId      String
-  book        Book       @relation(fields: [bookId], references: [id])
-
-  userId      String
-  user        User       @relation(fields: [userId], references: [id])
-
-  loanDate    DateTime   @default(now())
-  dueDate     DateTime
-  returnDate  DateTime?
-
-  status      LoanStatus @default(ACTIVE)
-  notes       String?
-
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-
-  // rule: a user cannot have the same book on loan 
-  // simultaneously — enforced at the application level (check
-  // if an ACTIVE Loan already exists for the bookId+userId pair before creating),
-  // but the index below helps ensure the query is fast.
   @@index([userId, bookId, status])
   @@map("loans")
 }
